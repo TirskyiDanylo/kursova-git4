@@ -1,0 +1,33 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build') {
+            steps {
+                // Використовуємо MSBuild для збірки рішення (.sln)
+                // VS_pr_build - це ім'я інструменту, яке треба задати в налаштуваннях Jenkins
+                bat "\"${tool 'VS_pr_build'}\" test_repos.sln /t:Build /p:Configuration=Debug /p:Platform=x64"
+            }
+        }
+
+        stage('Test') {
+            steps {
+                // Запускаємо тести і зберігаємо результат у XML
+                bat "x64\\Debug\\test_repos.exe --gtest_output=xml:test_report.xml"
+            }
+        }
+    }
+
+    post {
+        always {
+            // Публікуємо звіт про тести (потрібен плагін xUnit або JUnit)
+            xunit tools: [GoogleTest(pattern: 'test_report.xml', skipNoTestFiles: false, stopProcessingIfError: true)]
+        }
+    }
+}
